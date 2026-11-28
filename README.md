@@ -100,20 +100,20 @@ Make a shortcut that runs the remote with `--with-stremio`, and use it instead o
 
 **Windows:** right-click the desktop → New → Shortcut, and set the target to:
 ```
-pythonw "C:\path\to\tv-remote\remote.py" --with-stremio
+pythonw "C:\path\to\drisin-tv-remote\remote.py" --with-stremio
 ```
 Name it "Stremio", set its icon (Properties → Change Icon → `%LOCALAPPDATA%\Programs\Stremio\stremio-shell-ng.exe`), and pin it to the taskbar.
 `pythonw` runs without a console window. Pair your phone once by running `python remote.py` in a terminal first, so you can see the link.
 
 **macOS:** in Automator, create an Application with a "Run Shell Script" action:
 ```
-/usr/bin/python3 /path/to/tv-remote/remote.py --with-stremio
+/usr/bin/python3 /path/to/drisin-tv-remote/remote.py --with-stremio
 ```
 then save it and put it in your Dock.
 
 **Linux:** copy Stremio's `.desktop` file to `~/.local/share/applications/` and change its `Exec=` line to:
 ```
-python3 /path/to/tv-remote/remote.py --with-stremio
+python3 /path/to/drisin-tv-remote/remote.py --with-stremio
 ```
 
 > If Stremio is already open when you click the shortcut, Stremio may switch to the window that's already open and the new launch exits right away. In that case the remote stays on (stop it with Ctrl+C or Task Manager) rather than shutting down with Stremio.

@@ -16,7 +16,8 @@ Roommates can use it too. Their phones get a simple remote, and only your phone 
 
 - **Made for Stremio:** one-tap buttons for Home, Discover, Library, Calendar, Add-ons, Settings and Search. They use Stremio's own keyboard shortcuts, so they work from any screen.
 - **D-pad:** arrow keys (hold to repeat), OK, and **Back** to the previous screen
-- **Playback:** play/pause and fullscreen
+- **Playback:** play/pause and fullscreen, plus a **More** row (hidden until you open it) for next episode, subtitles on/off and the audio track menu
+- **Finds Stremio for you:** before each button press, the remote brings the Stremio window to the front, so presses don't end up in another app
 - **Volume:** changes the laptop's system volume, so it works over HDMI
 - **Touchpad and typing** (admin by default): move the mouse, click, scroll, and type searches from your phone
 - **Roles for roommates:** new phones get the standard remote. You choose one admin phone, which also gets the touchpad, typing, and a panel to remove phones and lock pairing
@@ -24,7 +25,7 @@ Roommates can use it too. Their phones get a simple remote, and only your phone 
 - **Launch with Stremio:** an optional shortcut starts Stremio and the remote together, and stops the remote when you close Stremio
 - Only one dependency ([`pynput`](https://github.com/moses-palmer/pynput)). Works on Windows, macOS and Linux
 
-It's still just keyboard and mouse input, so most of it works with other apps (VLC, a browser) too. The Stremio buttons are Stremio-specific.
+It's still just keyboard and mouse input, so most of it works with other apps (VLC, a browser) too. The Stremio buttons are Stremio-specific. If you use it with another app while Stremio is open, run with `--no-focus` so the remote doesn't keep switching back to Stremio.
 
 ## Quick start
 
@@ -41,6 +42,8 @@ python remote.py
 2. Tap **Show code on TV**. A 6-digit code appears on the laptop's screen.
 3. Type the code on your phone and tap **Pair**. You only do this once per phone.
 4. Make your own phone the admin. On the laptop, run `python remote.py --list-devices` to find its id, then `python remote.py --make-admin <id>`. Your phone switches to the admin layout within a few seconds.
+
+<p align="center"><img src="docs/tv-popup.png" width="480" alt="The pairing code as it appears on the TV"></p>
 
 Use your phone browser's **Add to Home Screen** option and it opens like an app.
 (On iPhone, the home-screen app has its own storage, so pair once more from the home-screen icon and make *that* pairing the admin.)
@@ -59,6 +62,9 @@ Use your phone browser's **Add to Home Screen** option and it opens like an app.
 | ⏯ | Space | Play / pause |
 | ⛶ | F | Toggle fullscreen |
 | − / 🔇 / + | Media volume keys | System volume |
+| **More ▾** ⏭ Next episode | Shift+N | Play the next episode |
+| **More ▾** CC Subtitles | C | Turn subtitles on or off |
+| **More ▾** 🎧 Audio track | A | Open the audio track menu |
 
 Admin only (or for everyone with `--user-can`): touchpad, left/right click, scrolling, a text box for searches, and Backspace / Tab / Enter keys for typing.
 
@@ -85,6 +91,7 @@ Your admin phone gets the same remote plus a touchpad and a text box for typing 
 |---|---|
 | `--with-stremio [PATH]` | Start Stremio too, and stop the remote when Stremio closes. Give Stremio's path if it isn't found automatically |
 | `--port 9000` | Change the port (default `8765`) |
+| `--no-focus` | Don't bring Stremio to the front before each key press. Use this if you want to control another app while Stremio is open |
 | `--lock` | Don't allow new phones to pair. Phones already paired keep working. Recommended once everyone is set up |
 | `--list-devices` | Show paired phones and their roles, then exit |
 | `--make-admin NAME_OR_ID` | Make this phone the admin, then exit. There's only one admin, so any previous admin becomes a standard user |
@@ -127,7 +134,7 @@ python3 /path/to/drisin-tv-remote/remote.py --with-stremio
 - **Windows:** allow Python through the firewall when it asks (Private networks only).
 - **macOS:** System Settings → Privacy & Security → **Accessibility**: allow your Terminal (or Python). Without this, key presses and mouse moves are silently ignored.
 - **Linux:** works on X11. `pynput` can't send input on **Wayland**, so log into an "X11 / Xorg" session. The pairing popup needs Tkinter (`sudo apt install python3-tk`). Without it, the code appears in the terminal instead.
-- **Stremio has to be the focused window.** The remote sends ordinary key presses to whatever app is in front.
+- **Focus:** the remote sends ordinary key presses to whatever app is in front, so before each press it brings Stremio to the front if Stremio is running. On macOS this uses `osascript`. On Linux it needs `wmctrl` or `xdotool` (`sudo apt install wmctrl`); without either, keep Stremio in front yourself.
 
 ## If the link stops working
 
@@ -150,7 +157,7 @@ Stremio's keyboard shortcuts vary between versions, so reports like "button X do
 ## Customizing
 
 To change a button, edit its `data-key` in [`static/index.html`](static/index.html). It can be any name from the `KEYS` dict in [`remote.py`](remote.py) or a single printable character such as `"m"`. Standard users can only press the single characters listed in `REMOTE_CHARS`.
-Modifier keys (Ctrl/Alt/Win/Cmd) are deliberately not supported. See [SECURITY.md](SECURITY.md).
+Modifier keys (Ctrl/Alt/Win/Cmd) are deliberately not supported. The one exception is a fixed list of shortcuts in `COMBOS` (currently just Next episode, Shift+N). See [SECURITY.md](SECURITY.md).
 
 ## How it works
 

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111318">
+<title>TV Remote</title>
+<style>
+  :root { --bg:#111318; --btn:#23262e; --btn2:#2e323c; --fg:#e8eaf0; --dim:#8a8f9c; --acc:#5b8cff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.2 system-ui,-apple-system,sans-serif;
+         padding:14px 14px 40px; max-width:460px; margin-inline:auto; touch-action:manipulation; }
+  h2 { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin:22px 4px 8px; font-weight:600; }
+  .row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  button { background:var(--btn); color:var(--fg); border:0; border-radius:16px; height:62px; font-size:16px;
+           font-weight:600; cursor:pointer; transition:transform .06s, background .06s; }
+  button:active, button.on { transform:scale(.95); background:var(--btn2); }
+  button small { display:block; font-size:11px; color:var(--dim); font-weight:500; margin-top:3px; }
+  .pad { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,76px); gap:10px; }
+  .pad button { height:auto; font-size:24px; }
+  .pad .corner { font-size:18px; background:transparent; color:var(--dim); }
+  .pad .ok { background:var(--acc); font-size:18px; border-radius:50%; aspect-ratio:1; justify-self:center; height:100%; }
+  #touch { height:230px; border-radius:18px; background:var(--btn); display:flex; align-items:center; justify-content:center;
+           color:var(--dim); font-size:13px; text-align:center; touch-action:none; padding:10px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .type { display:flex; gap:10px; }
+  input { flex:1; min-width:0; background:var(--btn); color:var(--fg); border:0; border-radius:14px; padding:0 14px;
+          height:52px; font-size:16px; user-select:text; -webkit-user-select:text; }
+  .type button { height:52px; padding:0 18px; }
+  #status { position:fixed; top:8px; right:12px; width:9px; height:9px; border-radius:50%; background:#3c4; opacity:.8; }
+  #status.bad { background:#e44; }
+  [hidden] { display:none !important; }
+  #pair { padding-top:12vh; text-align:center; }
+  #pair h1 { font-size:26px; margin:0 0 10px; }
+  #pair p { color:var(--dim); line-height:1.45; margin:0 0 22px; }
+  #pair .stack { display:grid; gap:12px; }
+  #pair input { text-align:center; }
+  #code { font-size:30px; letter-spacing:.35em; height:64px; font-variant-numeric:tabular-nums; }
+  .primary { background:var(--acc); }
+  .link { background:none; height:auto; color:var(--dim); font-size:13px; font-weight:500; text-decoration:underline;
+          margin:34px auto 0; display:block; padding:8px; }
+  #msg { min-height:1.3em; color:#f88; margin-top:14px; }
+  .card { background:var(--btn); border-radius:18px; padding:6px 14px 14px; }
+  .dev { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--btn2); }
+  .dev .who { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dev .who small { display:block; color:var(--dim); font-size:12px; font-weight:500; margin-top:3px; }
+  .dev button { height:38px; padding:0 14px; font-size:14px; border-radius:12px; background:var(--btn2); }
+  #lockbtn { width:100%; height:50px; margin-top:12px; background:var(--btn2); }
+  #me { color:var(--dim); font-size:13px; text-align:center; margin-top:30px; }
+  #me + .link { margin-top:4px; }
+  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#3a3f4c; color:var(--fg);
+           padding:10px 16px; border-radius:12px; font-size:14px; max-width:90%; text-align:center; z-index:2; }
+</style></head><body>
+<div id="status" title="connection"></div>
+<div id="toast" role="status" hidden></div>
+
+<section id="pair" hidden>
+  <h1>Pair this phone</h1>
+  <p>For security, each phone pairs once.<br>Tap below and a 6-digit code will appear on the TV.</p>
+  <div class="stack">
+    <button id="showcode" class="primary">Show code on TV</button>
+    <input id="code" inputmode="numeric" maxlength="7" placeholder="••••••" autocomplete="one-time-code" aria-label="Pairing code">
+    <input id="devname" maxlength="40" placeholder="Name for this phone" aria-label="Device name">
+    <button id="dopair">Pair</button>
+  </div>
+  <div id="msg" role="status"></div>
+</section>
+
+<main id="remote" hidden>
+
+<h2>Navigate</h2>
+<div class="pad">
+  <button class="corner" data-key="0">🔍<small>Search</small></button><button data-key="up" data-repeat>▲</button><span></span>
+  <button data-key="left" data-repeat>◀</button>
+  <button class="ok" data-key="enter">OK</button>
+  <button data-key="right" data-repeat>▶</button>
+  <span></span><button data-key="down" data-repeat>▼</button><span></span>
+</div>
+
+<h2>Stremio</h2>
+<!-- Stremio's number-key shortcuts for the sidebar tabs, top to bottom -->
+<div class="row">
+  <button data-key="1">🏠<small>Home</small></button>
+  <button data-key="2">🧭<small>Discover</small></button>
+  <button data-key="3">📚<small>Library</small></button>
+</div>
+<div class="row" style="margin-top:10px">
+  <button data-key="4">📅<small>Calendar</small></button>
+  <button data-key="5">🧩<small>Add-ons</small></button>
+  <button data-key="6">⚙️<small>Settings</small></button>
+</div>
+
+<h2>Playback</h2>
+<div class="row">
+  <button data-key="backspace">Back<small>Previous screen</small></button>
+  <button data-key="space">⏯<small>Play / Pause</small></button>
+  <button data-key="f">⛶<small>Fullscreen</small></button>
+</div>
+
+<h2>Volume</h2>
+<div class="row">
+  <button data-key="vol_down" data-repeat>−<small>Vol down</small></button>
+  <button data-key="mute">🔇<small>Mute</small></button>
+  <button data-key="vol_up" data-repeat>+<small>Vol up</small></button>
+</div>
+
+<!-- Sections with data-cap only show if the server says this phone has that capability.
+     The server enforces it either way; hiding them just avoids buttons that would be refused. -->
+<section data-cap="touchpad" hidden>
+<h2>Touchpad</h2>
+<div id="touch">Drag to move · Tap to click<br>Two-finger drag to scroll · Two-finger tap to right-click</div>
+<div class="two">
+  <button id="lclick">Left click</button>
+  <button id="rclick">Right click</button>
+</div>
+</section>
+
+<section data-cap="typing" hidden>
+<h2>Type</h2>
+<div class="type">
+  <input id="txt" placeholder="Search for a movie…" autocomplete="off" autocapitalize="off" enterkeyhint="send">
+  <button id="sendtxt">Send</button>
+</div>
+<div class="row" style="margin-top:10px">
+  <button data-key="backspace" data-repeat>⌫<small>Backspace</small></button>
+  <button data-key="tab">⇥<small>Tab</small></button>
+  <button data-key="enter">⏎<small>Enter</small></button>
+</div>
+</section>
+
+<section id="admin" hidden>
+<h2>Paired phones</h2>
+<div class="card">
+  <div id="devlist"></div>
+  <button id="lockbtn"></button>
+</div>
+</section>
+
+<div id="me"></div>
+<button id="unpair" class="link">Unpair this phone</button>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const statusDot = $('status');
+
+// The device key from pairing is kept in this browser's storage.
+const KEY_NAME = 'tvremote.deviceKey';
+const store = {
+  get() { try { return localStorage.getItem(KEY_NAME) || ''; } catch { return ''; } },
+  set(v) { try { v ? localStorage.setItem(KEY_NAME, v) : localStorage.removeItem(KEY_NAME); } catch {} },
+};
+
+function post(path, body, key) {
+  const headers = {'Content-Type': 'application/json'};
+  if (key) headers['X-Device-Key'] = key;
+  return fetch(path, {method: 'POST', headers, body: JSON.stringify(body)});
+}
+
+let toastTimer;
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2500);
+}
+
+function send(cmd) {
+  return post('/api', cmd, store.get())
+    .then(async r => {
+      // 403 means "connected, but not allowed": keep the dot green and say why.
+      statusDot.classList.toggle('bad', !r.ok && r.status !== 403);
+      if (r.status === 401) { store.set(''); showPairing('This phone is no longer paired.'); }
+      if (r.status === 403) toast((await r.json().catch(() => ({}))).error || 'Not allowed on this phone.');
+      return r;
+    })
+    .catch(() => statusDot.classList.add('bad'));
+}
+
+// ----- Roles: the server's "hello" reply says what this phone may do.
+let me = {role: 'user', caps: []};
+function applyRole(info) {
+  me = info;
+  document.querySelectorAll('[data-cap]').forEach(el => el.hidden = !info.caps.includes(el.dataset.cap));
+  $('admin').hidden = info.role !== 'admin';
+  $('me').textContent = `${info.name} · ${info.role === 'admin' ? 'Admin' : 'Standard user'}`;
+  if (info.role === 'admin') loadDevices();  // refreshes with each hello, so new phones appear
+}
+async function hello() {
+  const r = await send({type: 'hello'});
+  if (r && r.ok) applyRole(await r.json());
+  return r;
+}
+
+// ----- Admin panel. Names come from other phones, so they're only ever set as text, never HTML.
+async function admin(path, body = {}) {
+  const r = await post(path, body, store.get());
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { store.set(''); showPairing('This phone is no longer paired.'); }
+  if (!r.ok) { toast(data.error || 'That didn’t work.'); if (r.status === 403) hello(); return null; }
+  return data;
+}
+
+async function loadDevices() {
+  const data = await admin('/admin/devices');
+  if (!data) return;
+  const list = $('devlist');
+  list.replaceChildren(...data.devices.map(d => {
+    const row = document.createElement('div'); row.className = 'dev';
+    const who = document.createElement('div'); who.className = 'who';
+    const sub = document.createElement('small');
+    sub.textContent = `${d.role === 'admin' ? 'Admin' : 'User'} · paired ${d.paired}`;
+    who.append(d.name, sub);
+    row.append(who);
+    if (d.role !== 'admin') {
+      const b = document.createElement('button'); b.textContent = 'Remove';
+      b.onclick = async () => {
+        if (!confirm(`Unpair “${d.name}”? It will need a new code from the TV.`)) return;
+        if (await admin('/admin/revoke', {id: d.id})) loadDevices();
+      };
+      row.append(b);
+    }
+    return row;
+  }));
+  setLock(data.pairing_allowed);
+}
+
+let pairingAllowed = true;
+function setLock(allowed) {
+  pairingAllowed = allowed;
+  $('lockbtn').textContent = allowed ? '🔓 New phones can pair · Lock' : '🔒 Pairing locked · Unlock';
+}
+$('lockbtn').onclick = async () => {
+  const data = await admin('/admin/pairing', {allow: !pairingAllowed});
+  if (data) setLock(data.pairing_allowed);
+};
+
+// ----- Pairing screen
+function showPairing(message = '') {
+  $('remote').hidden = true; $('pair').hidden = false; $('msg').textContent = message;
+}
+function showRemote() { $('pair').hidden = true; $('remote').hidden = false; }
+
+const ua = navigator.userAgent;
+$('devname').value = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad'
+                   : /Android/.test(ua) ? 'Android phone' : 'Browser';
+
+$('showcode').onclick = async () => {
+  $('msg').textContent = '';
+  try {
+    const r = await post('/pair/start', {});
+    const data = await r.json();
+    if (!r.ok) return $('msg').textContent = data.error || 'Could not start pairing.';
+    $('msg').textContent = '';
+    $('code').focus();
+  } catch { $('msg').textContent = "Can't reach the laptop."; }
+};
+
+async function pair() {
+  const code = $('code').value.replace(/\D/g, '');
+  if (code.length !== 6) return $('msg').textContent = 'Enter the 6-digit code from the TV.';
+  try {
+    const r = await post('/pair/finish', {code, name: $('devname').value});
+    const data = await r.json();
+    if (!r.ok) { $('code').value = ''; return $('msg').textContent = data.error || 'Pairing failed.'; }
+    store.set(data.key);
+    $('code').value = '';
+    showRemote();
+    hello();
+  } catch { $('msg').textContent = "Can't reach the laptop."; }
+}
+$('dopair').onclick = pair;
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') pair(); });
+$('code').addEventListener('input', () => { $('msg').textContent = ''; });
+
+$('unpair').onclick = async () => {
+  if (!confirm('Unpair this phone? You will need a new code from the TV to use it again.')) return;
+  await post('/api', {type: 'unpair'}, store.get()).catch(() => {});
+  store.set('');
+  showPairing();
+};
+
+// On load: if we have a key, check it still works; otherwise show pairing.
+(async () => {
+  if (!store.get()) return showPairing();
+  try {
+    const r = await post('/api', {type: 'hello'}, store.get());
+    if (r.status === 401) { store.set(''); return showPairing(); }
+    statusDot.classList.toggle('bad', !r.ok);
+    if (r.ok) applyRole(await r.json());
+  } catch { statusDot.classList.add('bad'); }
+  showRemote();
+})();
+const buzz = () => navigator.vibrate && navigator.vibrate(8);
+
+// Buttons: tap sends once; data-repeat buttons auto-repeat while held.
+document.querySelectorAll('button[data-key]').forEach(b => {
+  let t1, t2;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); b.classList.remove('on'); };
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); buzz(); b.classList.add('on');
+    const fire = () => send({ type:'key', key:b.dataset.key });
+    fire();
+    if (b.hasAttribute('data-repeat')) t1 = setTimeout(() => t2 = setInterval(fire, 110), 400);
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+document.getElementById('lclick').onclick = () => { buzz(); send({type:'click', button:'left'}); };
+document.getElementById('rclick').onclick = () => { buzz(); send({type:'click', button:'right'}); };
+
+// Text box
+const txt = document.getElementById('txt');
+function sendText() { if (txt.value) { send({type:'text', text:txt.value}); txt.value=''; } }
+document.getElementById('sendtxt').onclick = sendText;
+txt.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendText(); } });
+
+// Touchpad
+const pad = document.getElementById('touch');
+let last = null, startT = 0, moved = 0, maxFingers = 0, pdx = 0, pdy = 0, scrollAcc = 0, queued = false;
+const avg = ts => { let x=0,y=0; for (const t of ts) { x+=t.clientX; y+=t.clientY; } return {x:x/ts.length, y:y/ts.length}; };
+function flush() {
+  queued = false;
+  const dx = Math.round(pdx), dy = Math.round(pdy);
+  if (dx || dy) { pdx -= dx; pdy -= dy; send({type:'move', dx, dy}); }
+}
+pad.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (e.touches.length === 1 && !last) { startT = Date.now(); moved = 0; maxFingers = 0; scrollAcc = 0; }
+  maxFingers = Math.max(maxFingers, e.touches.length);
+  last = avg(e.touches);
+}, {passive:false});
+pad.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const p = avg(e.touches), dx = p.x - last.x, dy = p.y - last.y;
+  last = p; moved += Math.abs(dx) + Math.abs(dy);
+  if (e.touches.length >= 2) {
+    scrollAcc += dy;
+    const steps = Math.trunc(scrollAcc / 18);
+    if (steps) { scrollAcc -= steps * 18; send({type:'scroll', dy: steps}); }
+  } else {
+    const speed = Math.hypot(dx, dy), accel = 1.6 + Math.min(speed / 6, 3);  // faster swipe = farther
+    pdx += dx * accel; pdy += dy * accel;
+    if (!queued) { queued = true; requestAnimationFrame(flush); }
+  }
+}, {passive:false});
+pad.addEventListener('touchend', e => {
+  e.preventDefault();
+  if (e.touches.length) { last = avg(e.touches); return; }
+  if (moved < 8 && Date.now() - startT < 300) {
+    buzz(); send({type:'click', button: maxFingers >= 2 ? 'right' : 'left'});
+  }
+  last = null;
+}, {passive:false});
+
+// Keep the connection dot honest, and pick up role changes made on the laptop
+// (e.g. --make-admin) without reloading.
+setInterval(() => { if (!$('remote').hidden && !document.hidden) hello(); }, 5000);
+</script>
+</body></html>

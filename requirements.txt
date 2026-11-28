@@ -1,0 +1,3 @@
+pynput>=1.7
+# Optional: prints a QR code of the link in the terminal
+# qrcode>=7.0

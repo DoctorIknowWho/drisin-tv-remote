@@ -165,7 +165,9 @@
 <h2>Navigate</h2>
 <div class="pad">
   <button class="corner" data-key="0"><svg class="i"><use href="#i-search"/></svg><small>Search</small></button>
-  <button data-key="up" data-repeat aria-label="Up"><svg class="i"><use href="#i-up"/></svg></button>
+  <!-- ▲ repeats faster when held: in Stremio each press only scrolls 40px until the row above is
+       fully on screen, so a slow repeat crawls. ▼ doesn't need it. -->
+  <button data-key="up" data-repeat="50" aria-label="Up"><svg class="i"><use href="#i-up"/></svg></button>
   <!-- Page up/down: Stremio's arrow keys only reach rows that are fully on screen, so going up
        one row at a time is slow. These jump the view a screen at a time. -->
   <button class="corner" data-key="page_up"><svg class="i"><use href="#i-pageup"/></svg><small>Page up</small></button>
@@ -403,7 +405,8 @@ $('unpair').onclick = async () => {
 })();
 const buzz = () => navigator.vibrate && navigator.vibrate(8);
 
-// Buttons: tap sends once; data-repeat buttons auto-repeat while held.
+// Buttons: tap sends once; data-repeat buttons auto-repeat while held
+// (every 110ms, or every data-repeat="N" ms).
 document.querySelectorAll('button[data-key]').forEach(b => {
   let t1, t2;
   const stop = () => { clearTimeout(t1); clearInterval(t2); b.classList.remove('on'); };
@@ -411,7 +414,7 @@ document.querySelectorAll('button[data-key]').forEach(b => {
     e.preventDefault(); buzz(); b.classList.add('on');
     const fire = () => send({ type:'key', key:b.dataset.key });
     fire();
-    if (b.hasAttribute('data-repeat')) t1 = setTimeout(() => t2 = setInterval(fire, 110), 400);
+    if (b.hasAttribute('data-repeat')) t1 = setTimeout(() => t2 = setInterval(fire, Number(b.dataset.repeat) || 110), 400);
   });
   ['pointerup','pointerleave','pointercancel'].forEach(ev => b.addEventListener(ev, stop));
   b.addEventListener('contextmenu', e => e.preventDefault());

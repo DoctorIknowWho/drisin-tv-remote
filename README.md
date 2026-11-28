@@ -70,7 +70,7 @@ Use your phone browser's **Add to Home Screen** option and it opens like an app.
 Admin only (or for everyone with `--user-can`): touchpad, left/right click, scrolling, a text box for searches, and Backspace / Tab / Enter keys for typing.
 
 > **Tip:** Stremio's arrow-key navigation doesn't reach the left sidebar, so use the Stremio buttons to switch tabs instead.
-> Going **up** with ▲ is slow in long lists: Stremio only moves to a row that's fully visible, so it scrolls a little at a time first. Tap **Page up** instead.
+> Going **up** with ▲ is slow in long lists: Stremio only moves to a row that's fully visible, so it scrolls a little at a time first. **Hold ▲** to glide up row by row and let go on the row you want, or tap **Page up** to jump a whole screen.
 
 ## Sharing with roommates
 

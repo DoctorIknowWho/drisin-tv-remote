@@ -56,6 +56,7 @@ KEYS = {
     "up": _k("up"), "down": _k("down"), "left": _k("left"), "right": _k("right"),
     "enter": _k("enter"), "esc": _k("esc"), "space": _k("space"),
     "backspace": _k("backspace"), "tab": _k("tab"),
+    "page_up": _k("page_up"), "page_down": _k("page_down"),
     "vol_up": _k("media_volume_up"), "vol_down": _k("media_volume_down"),
     "mute": _k("media_volume_mute"), "play_pause": _k("media_play_pause"),
     "next": _k("media_next"), "prev": _k("media_previous"),

@@ -55,6 +55,7 @@ Same values in `static/index.html` (`:root`) and `popup.py`.
 ## Components
 
 - **Remote button:** icon on top, small label under it.
+- **D-pad corners:** secondary navigation (Search top-left, Page up/down on the right). No background, `--dim` color. Use an empty corner before adding a new row.
 - **Primary button:** `--acc` background, white text. One per screen.
 - **More ▾:** text toggle under Playback; collapsed by default; remembered per phone.
 - **Status pill:** top right, green dot + "Connected" or red dot + "Offline".

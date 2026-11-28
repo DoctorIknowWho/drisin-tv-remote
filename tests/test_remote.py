@@ -208,6 +208,13 @@ def test_next_episode_sends_shift_n(paired, events):
     assert events == [("press", "<shift>"), ("press", "n"), ("release", "n"), ("release", "<shift>")]
 
 
+def test_page_keys(paired, events):
+    base, key = paired
+    call(base, "/api", {"type": "key", "key": "page_up"}, key=key)
+    call(base, "/api", {"type": "key", "key": "page_down"}, key=key)
+    assert ("press", "<page_up>") in events and ("press", "<page_down>") in events
+
+
 def test_shift_alone_is_still_rejected(paired, events):
     base, key = paired
     assert call(base, "/api", {"type": "key", "key": "shift"}, key=key)[0] == 400
@@ -285,7 +292,7 @@ def test_old_devices_file_loads_as_users(tmp_path):
 
 def test_user_gets_remote_buttons_only(two_phones, events):
     base, _, _, user = two_phones()
-    for k in ("up", "enter", "space", "vol_up", "f", "backspace", "esc", "next_episode", *"0123456ca"):
+    for k in ("up", "enter", "space", "vol_up", "f", "backspace", "esc", "next_episode", "page_up", "page_down", *"0123456ca"):
         assert call(base, "/api", {"type": "key", "key": k}, key=user)[0] == 200
     for cmd in ({"type": "move", "dx": 1, "dy": 1}, {"type": "click", "button": "left"},
                 {"type": "scroll", "dy": 1}, {"type": "text", "text": "hi"},

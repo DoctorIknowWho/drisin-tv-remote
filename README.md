@@ -31,8 +31,8 @@ It's still just keyboard and mouse input, so most of it works with other apps (V
 You need [Python 3.9+](https://www.python.org/downloads/) on the laptop that runs Stremio.
 
 ```bash
-git clone https://github.com/DoctorIknowWho/tv-remote.git
-cd tv-remote
+git clone https://github.com/DoctorIknowWho/drisin-tv-remote.git
+cd drisin-tv-remote
 pip install -r requirements.txt
 python remote.py
 ```

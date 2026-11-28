@@ -8,7 +8,7 @@ pair the phone with the code that appears on the TV, and you get: D-pad
 navigation, play/pause, fullscreen, system volume, a touchpad for the
 mouse, and a text box for typing searches.
 
-https://github.com/DoctorIknowWho/tv-remote
+https://github.com/DoctorIknowWho/drisin-tv-remote
 """
 
 __version__ = "1.2.0"

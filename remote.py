@@ -62,11 +62,27 @@ KEYS = {
 }
 
 
+# Fixed shortcuts that need a modifier. The API still can't send modifiers on
+# its own; these exact combos are the only exceptions.
+COMBOS = {
+    "next_episode": ("shift", "n"),  # Stremio: play the next episode
+}
+
+
 def clamp(v, lo, hi):
     return max(lo, min(hi, int(v)))
 
 
 def press(name):
+    if name in COMBOS:
+        mod, key = _k(COMBOS[name][0]), COMBOS[name][1]
+        keyboard.press(mod)
+        try:
+            keyboard.press(key)
+            keyboard.release(key)
+        finally:
+            keyboard.release(mod)
+        return
     if len(name) == 1 and name.isprintable():
         key = name
     else:
@@ -75,6 +91,90 @@ def press(name):
         raise ValueError(f"unknown or unsupported key: {name!r}")
     keyboard.press(key)
     keyboard.release(key)
+
+
+# ------------------------------------------------------------------- focus
+# Key presses go to whichever window is in front, so before each one we bring
+# Stremio forward if it's running. If it isn't running, nothing changes.
+
+def _focus_windows():
+    import ctypes
+    from ctypes import wintypes
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    user32.GetForegroundWindow.restype = wintypes.HWND
+
+    def is_stremio(hwnd):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        proc = kernel32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not proc:
+            return False
+        try:
+            buf, size = ctypes.create_unicode_buffer(260), wintypes.DWORD(260)
+            if not kernel32.QueryFullProcessImageNameW(proc, 0, buf, ctypes.byref(size)):
+                return False
+            return os.path.basename(buf.value).lower().startswith("stremio")
+        finally:
+            kernel32.CloseHandle(proc)
+
+    if is_stremio(user32.GetForegroundWindow()):
+        return
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(hwnd, _):
+        if user32.IsWindowVisible(hwnd) and user32.GetWindowTextLengthW(hwnd) and is_stremio(hwnd):
+            found.append(hwnd)
+            return False
+        return True
+
+    user32.EnumWindows(visit, 0)
+    if not found:
+        return
+    hwnd = found[0]
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    if not user32.SetForegroundWindow(hwnd):
+        # Windows only lets the app that last received input change focus. A
+        # synthetic Alt tap counts as input, which unlocks it.
+        user32.keybd_event(0x12, 0, 0, 0)
+        user32.keybd_event(0x12, 0, 2, 0)
+        user32.SetForegroundWindow(hwnd)
+
+
+def _focus_command():
+    system = platform.system()
+    if system == "Darwin":
+        return ["osascript", "-e",
+                'if application "Stremio" is running then tell application "Stremio" to activate']
+    if shutil.which("wmctrl"):
+        return ["wmctrl", "-x", "-a", "stremio"]
+    if shutil.which("xdotool"):
+        return ["xdotool", "search", "--limit", "1", "--class", "stremio", "windowactivate"]
+    return None
+
+
+_focus_lock = threading.Lock()
+_focus_last = 0.0
+
+
+def focus_stremio():
+    """Bring Stremio to the front. Never raises: focus is a convenience."""
+    global _focus_last
+    with _focus_lock:
+        try:
+            if platform.system() == "Windows":
+                _focus_windows()  # cheap enough to check on every press
+                return
+            # Other platforms start a process, so check at most every 2 seconds.
+            if time.monotonic() - _focus_last < 2:
+                return
+            _focus_last = time.monotonic()
+            cmd = _focus_command()
+            if cmd:
+                subprocess.run(cmd, capture_output=True, timeout=2)
+        except Exception:
+            pass
 
 
 # ------------------------------------------------------------------- roles
@@ -94,8 +194,8 @@ USER_CAPS_DEFAULT = frozenset({"remote"})
 # Without "typing", the "key" command only accepts named keys plus these
 # characters, so a user can't spell things out one key at a time.
 # Stremio: f = fullscreen, 0 = search, 1-6 = sidebar tabs (Home, Discover,
-# Library, Calendar, Add-ons, Settings).
-REMOTE_CHARS = set("f0123456")
+# Library, Calendar, Add-ons, Settings), c = subtitles on/off, a = audio track menu.
+REMOTE_CHARS = set("f0123456ca")
 
 
 def caps_for(role, user_caps):
@@ -120,8 +220,10 @@ def authorize(cmd, caps):
             raise PermissionError(f"this phone can't press {key!r}")
 
 
-def handle(cmd):
+def handle(cmd, focus=False):
     t = cmd.get("type")
+    if focus and t in ("key", "text"):
+        focus_stremio()
     if t == "key":
         press(str(cmd.get("key", "")))
     elif t == "move":
@@ -391,6 +493,7 @@ class Handler(BaseHTTPRequestHandler):
     require_auth = True
     allow_pairing = True   # the admin can change this at runtime
     user_caps = USER_CAPS_DEFAULT
+    focus = False          # bring Stremio forward before key presses
 
     def _send(self, code, body=b"", ctype="text/plain; charset=utf-8"):
         if isinstance(body, (dict, list)):
@@ -461,7 +564,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.require_auth:  # --no-auth: old behaviour, everything allowed
             authorize(cmd, set(CAPABILITIES))
             if cmd.get("type") != "unpair":
-                handle(cmd)
+                handle(cmd, self.focus)
             return self._send(200, {"ok": True})
         device = self._device()
         if not device:
@@ -476,7 +579,7 @@ class Handler(BaseHTTPRequestHandler):
         if t == "hello":  # tells the page which controls to show
             return self._send(200, {"ok": True, "name": device["name"],
                                     "role": device["role"], "caps": sorted(caps)})
-        handle(cmd)
+        handle(cmd, self.focus)
         self._send(200, {"ok": True})
 
     # ---- admin-only endpoints. The page hides these for users, but the check is here.
@@ -537,10 +640,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(port, store, *, require_auth=True, allow_pairing=True, show_popup=True,
-                bind="0.0.0.0", user_caps=USER_CAPS_DEFAULT):
+                bind="0.0.0.0", user_caps=USER_CAPS_DEFAULT, focus=False):
     attrs = dict(store=store, pairing=Pairing(show_popup), limiter=RateLimiter(),
                  require_auth=require_auth, allow_pairing=allow_pairing,
-                 user_caps=frozenset(user_caps))
+                 user_caps=frozenset(user_caps), focus=focus)
     handler = type("ConfiguredHandler", (Handler,), attrs)
     return QuietServer((bind, port), handler)
 
@@ -639,6 +742,8 @@ def main():
                          + ", ".join(CAPABILITIES) + " (default: %(default)s)")
     ap.add_argument("--config-dir", type=Path, default=default_config_dir(),
                     help="where paired devices are saved (default: %(default)s)")
+    ap.add_argument("--no-focus", action="store_true",
+                    help="don't bring Stremio to the front before key presses")
     ap.add_argument("--no-auth", action="store_true",
                     help="INSECURE: skip pairing and let anyone on the network control this laptop")
     args = ap.parse_args()
@@ -652,7 +757,8 @@ def main():
         sys.exit(f"--user-can: unknown capability {', '.join(sorted(user_caps - set(CAPABILITIES)))}")
 
     server = make_server(args.port, store, require_auth=not args.no_auth,
-                         allow_pairing=not args.lock, user_caps=user_caps)
+                         allow_pairing=not args.lock, user_caps=user_caps,
+                         focus=not args.no_focus)
     url = f"http://{lan_ip()}:{args.port}/"
     print("\n  TV Remote is running. Open this on your phone (same Wi-Fi):\n")
     print(f"    {url}\n")

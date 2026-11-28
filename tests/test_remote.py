@@ -202,6 +202,39 @@ def test_mods_field_is_ignored(paired, events):
     assert events == [("press", "r"), ("release", "r")]
 
 
+def test_next_episode_sends_shift_n(paired, events):
+    base, key = paired
+    assert call(base, "/api", {"type": "key", "key": "next_episode"}, key=key)[0] == 200
+    assert events == [("press", "<shift>"), ("press", "n"), ("release", "n"), ("release", "<shift>")]
+
+
+def test_shift_alone_is_still_rejected(paired, events):
+    base, key = paired
+    assert call(base, "/api", {"type": "key", "key": "shift"}, key=key)[0] == 400
+    assert events == []
+
+
+def test_focus_runs_before_keys_and_text_only(ctx, events, monkeypatch):
+    calls = []
+    monkeypatch.setattr(remote, "focus_stremio", lambda: calls.append(len(events)))
+    base, h = ctx(focus=True)
+    key = pair(base, h)
+    h.store.make_admin("Test phone")
+    call(base, "/api", {"type": "key", "key": "space"}, key=key)
+    call(base, "/api", {"type": "text", "text": "dune"}, key=key)
+    call(base, "/api", {"type": "click", "button": "left"}, key=key)
+    call(base, "/api", {"type": "hello"}, key=key)
+    assert calls == [0, 2]  # before the key press and before the typing, nothing else
+
+
+def test_focus_is_off_unless_asked(paired, events, monkeypatch):
+    calls = []
+    monkeypatch.setattr(remote, "focus_stremio", lambda: calls.append(1))
+    base, key = paired
+    call(base, "/api", {"type": "key", "key": "space"}, key=key)
+    assert calls == []
+
+
 def test_mouse_move_is_clamped(paired, events):
     base, key = paired
     call(base, "/api", {"type": "move", "dx": 99999, "dy": -99999}, key=key)
@@ -252,7 +285,7 @@ def test_old_devices_file_loads_as_users(tmp_path):
 
 def test_user_gets_remote_buttons_only(two_phones, events):
     base, _, _, user = two_phones()
-    for k in ("up", "enter", "space", "vol_up", "f", "backspace", "esc", *"0123456"):
+    for k in ("up", "enter", "space", "vol_up", "f", "backspace", "esc", "next_episode", *"0123456ca"):
         assert call(base, "/api", {"type": "key", "key": k}, key=user)[0] == 200
     for cmd in ({"type": "move", "dx": 1, "dy": 1}, {"type": "click", "button": "left"},
                 {"type": "scroll", "dy": 1}, {"type": "text", "text": "hi"},

@@ -16,7 +16,7 @@ TV Remote is built for **one trusted home network**. It defends against:
 | Malicious websites in a browser on your network (CSRF) | Requests must be `application/json` with a custom header, so browsers won't send them from another site without permission the server never grants. |
 | DNS rebinding | The server only responds to requests addressed to an IP address or a local hostname (`localhost`, `name`, `name.local`, ...). |
 | A stolen `devices.json` | Only SHA-256 hashes of device keys are stored, never the keys themselves. The file is created with owner-only permissions where the OS supports it. |
-| An over-powerful API | Only a fixed list of keys can be pressed. **No modifier keys** (Ctrl, Alt, Win/Cmd), so no shortcuts like Win+R. Typed text has control characters and newlines removed. |
+| An over-powerful API | Only a fixed list of keys can be pressed. **No modifier keys** (Ctrl, Alt, Win/Cmd), so no shortcuts like Win+R. The only combination it can press is Shift+N (Stremio's next episode), which is hard-coded. Typed text has control characters and newlines removed. |
 
 ## What it does *not* protect against
 
@@ -28,7 +28,7 @@ TV Remote is built for **one trusted home network**. It defends against:
 
 ## Roles
 
-Every newly paired phone is a **standard user**. By default a user only has the `remote` capability: the D-pad, OK/Back, play/pause, fullscreen and volume. That's enough to watch something, but not enough to take over the laptop. Users can't use the mouse, can't type text, and can't press single character keys other than `f` (fullscreen) and `0`–`6` (Stremio's search and sidebar tabs).
+Every newly paired phone is a **standard user**. By default a user only has the `remote` capability: the D-pad, OK/Back, play/pause, fullscreen and volume. That's enough to watch something, but not enough to take over the laptop. Users can't use the mouse, can't type text, and can't press single character keys other than `f` (fullscreen), `0`–`6` (Stremio's search and sidebar tabs), `c` (subtitles) and `a` (audio track menu).
 
 One phone can be the **admin**. The admin has every capability (`remote`, `touchpad`, `typing`) and a panel for removing phones and locking pairing.
 

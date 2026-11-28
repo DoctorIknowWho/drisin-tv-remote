@@ -11,7 +11,7 @@ mouse, and a text box for typing searches.
 https://github.com/DoctorIknowWho/drisin-tv-remote
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 import argparse
 import hashlib

@@ -68,9 +68,13 @@ Admin only (or for everyone with `--user-can`): touchpad, left/right click, scro
 
 Every phone that pairs starts as a **standard user**: the D-pad, the Stremio buttons, playback and volume. That's everything you need to watch something, without full control of your laptop.
 
-You manage everyone from the **Paired phones** panel at the bottom of your admin remote:
+Your admin phone gets the same remote plus a touchpad and a text box for typing searches. You manage everyone from the **Paired phones** panel at the bottom of your admin remote:
 
-<p align="center"><img src="docs/admin.png" width="320" alt="The admin's Paired phones panel"></p>
+<p align="center">
+  <img src="docs/admin-remote.png" width="260" alt="The admin-only touchpad and typing controls">
+  &nbsp;&nbsp;
+  <img src="docs/admin.png" width="320" alt="The admin's Paired phones panel">
+</p>
 
 - **Remove** unpairs a phone immediately.
 - **Lock** stops new phones from pairing until the remote restarts. Run with `--lock` to make that permanent.
